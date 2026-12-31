@@ -26,12 +26,17 @@ function processQueue(error: unknown, token: string | null) {
   failedQueue = [];
 }
 
+// A 401 from these means a wrong password or code, not an expired session.
+const SIGN_IN_PATHS = ['/auth/login', '/auth/verify-2fa'];
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const original = error.config;
 
-    if (error.response?.status === 401 && !original._retry) {
+    const isSignIn = SIGN_IN_PATHS.includes(original?.url ?? '');
+
+    if (error.response?.status === 401 && !isSignIn && !original._retry) {
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
@@ -49,6 +54,7 @@ api.interceptors.response.use(
         : null;
 
       if (!refreshToken) {
+        isRefreshing = false;
         useAuthStore.getState().logout();
         if (typeof window !== 'undefined') window.location.href = '/login';
         return Promise.reject(error);

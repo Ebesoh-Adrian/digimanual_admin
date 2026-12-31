@@ -7,7 +7,14 @@ import { useAuthStore } from '@/lib/stores/authStore';
 import api from '@/lib/api/client';
 import type { ApiResponse, AdminUser } from '@/lib/types/api';
 
+/** With two-step sign-in on, the first answer asks for the emailed code instead. */
+interface TwoStepResponse {
+  requires2fa: true;
+  userId: string;
+}
+
 interface LoginResponse {
+  requires2fa?: false;
   accessToken: string;
   refreshToken: string;
   expiresIn: number;
@@ -19,6 +26,8 @@ export default function LoginPage() {
   const { setAuth } = useAuthStore();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [pendingUserId, setPendingUserId] = useState('');
+  const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -28,8 +37,16 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const res = await api.post<ApiResponse<LoginResponse>>('/auth/login', { email, password });
-      const { accessToken, refreshToken, user } = res.data.data;
+      const res = pendingUserId
+        ? await api.post<ApiResponse<LoginResponse>>('/auth/verify-2fa', { userId: pendingUserId, code })
+        : await api.post<ApiResponse<LoginResponse | TwoStepResponse>>('/auth/login', { email, password });
+      const result = res.data.data;
+
+      if (result.requires2fa) {
+        setPendingUserId(result.userId);
+        return;
+      }
+      const { accessToken, refreshToken, user } = result;
 
       if (user.role !== 'admin') {
         setError('Not authorized. Admin accounts only.');
@@ -69,6 +86,25 @@ export default function LoginPage() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {pendingUserId ? (
+          <div>
+            <label htmlFor="code" className="block text-sm font-medium text-[#0f172a] mb-1.5">Code sent to {email}</label>
+            <input
+              id="code"
+              required
+              autoFocus
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+              className="w-full h-11 px-3 rounded-lg border border-[#e2e8f0] text-[#0f172a] text-sm focus:outline-none focus:ring-2 focus:ring-[#2d6a4f] focus:border-transparent"
+              placeholder="123456"
+            />
+          </div>
+          ) : (
+          <>
           <div>
             <label className="block text-sm font-medium text-[#0f172a] mb-1.5">Email</label>
             <input
@@ -93,13 +129,24 @@ export default function LoginPage() {
               placeholder="••••••••"
             />
           </div>
+          </>
+          )}
           <button
             type="submit"
             disabled={loading}
             className="w-full h-11 rounded-lg bg-[#2d6a4f] hover:bg-[#1b4332] text-white text-sm font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed mt-2"
           >
-            {loading ? 'Signing in…' : 'Sign In'}
+            {loading ? 'Signing in…' : pendingUserId ? 'Verify code' : 'Sign In'}
           </button>
+          {pendingUserId && (
+            <button
+              type="button"
+              onClick={() => { setPendingUserId(''); setCode(''); setError(''); }}
+              className="w-full text-sm text-[#64748b] hover:text-[#0f172a]"
+            >
+              Back to sign in
+            </button>
+          )}
         </form>
       </div>
     </div>
