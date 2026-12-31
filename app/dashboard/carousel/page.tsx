@@ -6,6 +6,7 @@ import { Plus, GripVertical, Pencil, Trash2, Eye, EyeOff, Monitor } from 'lucide
 import api from '@/lib/api/client';
 import { formatDate, getErrorMessage } from '@/lib/utils';
 import { toast } from 'sonner';
+import ImageField from '@/components/ImageField';
 import type { ApiResponse, CarouselSlide } from '@/lib/types/api';
 
 function extractSlides(raw: unknown): CarouselSlide[] {
@@ -39,6 +40,8 @@ interface SlideForm {
   gradientStart: string;
   gradientEnd: string;
   emoji: string;
+  imageUrl: string;
+  linkUrl: string;
   startsAt: string;
   endsAt: string;
   isActive: boolean;
@@ -54,6 +57,8 @@ const EMPTY_FORM: SlideForm = {
   gradientStart: '#7C3AED',
   gradientEnd: '#4F46E5',
   emoji: '',
+  imageUrl: '',
+  linkUrl: '',
   startsAt: '',
   endsAt: '',
   isActive: true,
@@ -63,7 +68,9 @@ function SlidePreview({ form }: { form: SlideForm }) {
   return (
     <div
       className="rounded-xl p-4 text-white text-center relative overflow-hidden min-h-[100px] flex flex-col justify-center"
-      style={{ background: `linear-gradient(135deg, ${form.gradientStart}, ${form.gradientEnd})` }}
+      style={{ background: form.imageUrl
+        ? `linear-gradient(to top, rgba(0,0,0,0.7), rgba(0,0,0,0.1)), url("${encodeURI(form.imageUrl)}") center / cover`
+        : `linear-gradient(135deg, ${form.gradientStart}, ${form.gradientEnd})` }}
     >
       {form.emoji && <div className="text-3xl mb-1">{form.emoji}</div>}
       {form.label && <p className="text-xs font-semibold uppercase tracking-widest opacity-80 mb-1">{form.label}</p>}
@@ -99,6 +106,8 @@ function SlideModal({
           gradientStart: slide.gradientStart ?? '#7C3AED',
           gradientEnd: slide.gradientEnd ?? '#4F46E5',
           emoji: slide.emoji ?? '',
+          imageUrl: slide.imageUrl ?? '',
+          linkUrl: slide.linkUrl ?? '',
           startsAt: slide.startsAt ? slide.startsAt.substring(0, 10) : '',
           endsAt: slide.endsAt ? slide.endsAt.substring(0, 10) : '',
           isActive: slide.isActive ?? true,
@@ -124,6 +133,9 @@ function SlideModal({
       if (form.gradientStart) payload.gradientStart = form.gradientStart;
       if (form.gradientEnd) payload.gradientEnd = form.gradientEnd;
       if (form.emoji) payload.emoji = form.emoji;
+      // Sent when empty on an edit, so a photo or link can be removed.
+      if (form.imageUrl || slide?.imageUrl) payload.imageUrl = form.imageUrl.trim();
+      if (form.linkUrl || slide?.linkUrl) payload.linkUrl = form.linkUrl.trim();
       if (form.startsAt) payload.startsAt = form.startsAt;
       if (form.endsAt) payload.endsAt = form.endsAt;
 
@@ -153,6 +165,15 @@ function SlideModal({
 
         <div className="p-6 space-y-4">
           <SlidePreview form={form} />
+
+          <ImageField label="Photo (optional)" value={form.imageUrl} onChange={(v) => set('imageUrl', v)} />
+
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">Web link (optional, for example a free lesson)</label>
+            <input value={form.linkUrl} onChange={(e) => set('linkUrl', e.target.value)}
+              placeholder="https://meet.google.com/..."
+              className="w-full h-10 px-3 rounded-lg border border-[#e2e8f0] text-sm focus:outline-none focus:ring-2 focus:ring-purple-500" />
+          </div>
 
           <div className="grid grid-cols-3 gap-2">
             {TYPE_OPTIONS.map((t) => (

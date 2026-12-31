@@ -293,6 +293,8 @@ export interface CarouselSlide {
   gradientStart?: string;
   gradientEnd?: string;
   emoji?: string;
+  imageUrl?: string | null;
+  linkUrl?: string | null;
   orderIndex?: number;
   isActive?: boolean;
   startsAt?: string;
