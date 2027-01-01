@@ -9,6 +9,10 @@ interface AuthState {
   logout: () => void;
 }
 
+/** True when a sign-in from before a page reload can be restored. */
+export const hasSavedSession = () =>
+  typeof window !== 'undefined' && !!localStorage.getItem('digimanual_refresh_token');
+
 export const useAuthStore = create<AuthState>((set) => ({
   accessToken: null,
   user: null,

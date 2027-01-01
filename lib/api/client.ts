@@ -78,8 +78,12 @@ api.interceptors.response.use(
         return api(original);
       } catch (refreshError) {
         processQueue(refreshError, null);
-        useAuthStore.getState().logout();
-        if (typeof window !== 'undefined') window.location.href = '/login';
+        // Only a refusal ends the session. An outage must not sign the admin out.
+        const status = axios.isAxiosError(refreshError) ? refreshError.response?.status : undefined;
+        if (status === 400 || status === 401) {
+          useAuthStore.getState().logout();
+          if (typeof window !== 'undefined') window.location.href = '/login';
+        }
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;
