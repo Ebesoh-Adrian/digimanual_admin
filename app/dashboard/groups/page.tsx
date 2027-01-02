@@ -148,10 +148,60 @@ function AnnounceModal({ group, onClose }: { group: StudyGroup; onClose: () => v
   );
 }
 
+interface Member {
+  role: string;
+  is_muted: boolean;
+  users: { id: string; display_name: string } | null;
+}
+
+function MembersModal({ group, onClose, onChanged }: { group: StudyGroup; onClose: () => void; onChanged: () => void }) {
+  const qc = useQueryClient();
+  const key = ['admin', 'group-members', group.id];
+  const { data: members = [], isLoading } = useQuery({
+    queryKey: key,
+    queryFn: async () => (await api.get(`/groups/${group.id}/members?limit=200`)).data.data.members as Member[],
+  });
+
+  const run = async (action: () => Promise<unknown>) => {
+    try {
+      await action();
+      qc.invalidateQueries({ queryKey: key });
+      onChanged();
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-xl max-h-[80vh] flex flex-col">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="font-semibold text-slate-900">Members of {group.name}</h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+        </div>
+        <div className="overflow-y-auto space-y-2">
+          {isLoading && <p className="text-sm text-slate-500">Loading…</p>}
+          {!isLoading && members.length === 0 && <p className="text-sm text-slate-500">No members.</p>}
+          {members.map((m) => m.users && (
+            <div key={m.users.id} className="flex items-center gap-3 text-sm">
+              <span className="flex-1 text-slate-800">{m.users.display_name}{m.is_muted ? ' (muted)' : ''}</span>
+              <button onClick={() => run(() => api.patch(`/admin/groups/${group.id}/members/${m.users!.id}/mute`, { muted: !m.is_muted }))}
+                className="text-xs text-purple-600 hover:underline">{m.is_muted ? 'Unmute' : 'Mute'}</button>
+              <button onClick={() => window.confirm(`Remove ${m.users!.display_name} from this group?`) && run(() => api.delete(`/admin/groups/${group.id}/members/${m.users!.id}`))}
+                className="text-xs text-red-600 hover:underline">Remove</button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function GroupsPage() {
   const qc = useQueryClient();
   const [showCreate, setShowCreate] = useState(false);
   const [announceTarget, setAnnounceTarget] = useState<StudyGroup | null>(null);
+  const [membersTarget, setMembersTarget] = useState<StudyGroup | null>(null);
 
   const { data: raw, isLoading } = useQuery({
     queryKey: ['admin', 'groups'],
@@ -244,6 +294,7 @@ export default function GroupsPage() {
                       className="flex items-center gap-1.5 h-8 px-3 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-medium transition-colors">
                       <Megaphone size={13} /> Announce
                     </button>
+                    <button onClick={() => setMembersTarget(g)} className="mt-1 text-xs text-purple-600 hover:underline">Members</button>
                   </td>
                 </tr>
               ))}
@@ -253,6 +304,7 @@ export default function GroupsPage() {
       </div>
 
       {showCreate && <CreateModal onClose={() => setShowCreate(false)} onCreated={refresh} />}
+      {membersTarget && <MembersModal group={membersTarget} onClose={() => setMembersTarget(null)} onChanged={refresh} />}
       {announceTarget && <AnnounceModal group={announceTarget} onClose={() => setAnnounceTarget(null)} />}
     </div>
   );

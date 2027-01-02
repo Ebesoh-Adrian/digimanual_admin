@@ -280,6 +280,10 @@ export interface PlatformConfig {
   discount_leaderboard_top: string;
   exam_date_ol: string;
   exam_date_al: string;
+  upload_reward_paper_xaf: string;
+  upload_reward_manual_xaf: string;
+  withdrawal_min_xaf: string;
+  reward_days_referral: string;
 }
 
 export interface CarouselSlide {

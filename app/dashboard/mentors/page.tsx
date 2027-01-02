@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { UserCheck, Search, Ban, DollarSign, RotateCcw } from 'lucide-react';
+import { UserCheck, Search, Ban, RotateCcw } from 'lucide-react';
 import api from '@/lib/api/client';
 import { formatDate, formatXAF, getErrorMessage } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -49,68 +49,6 @@ function ReasonModal({ title, actionLabel, onConfirm, onClose, loading }: {
   );
 }
 
-function PayoutModal({ mentor, onClose, onDone }: { mentor: MentorProfile; onClose: () => void; onDone: () => void }) {
-  const [form, setForm] = useState({
-    amount: mentor.pending_payout_xaf ?? 0,
-    phone: mentor.users?.phone_number ?? '',
-    service: 'MTN',
-  });
-  const [loading, setLoading] = useState(false);
-  const set = (k: string, v: string | number) => setForm((p) => ({ ...p, [k]: v }));
-
-  const submit = async () => {
-    if (!form.phone) { toast.error('Phone number required'); return; }
-    setLoading(true);
-    try {
-      await api.post(`/admin/mentors/${mentor.id}/payout`, form);
-      toast.success('Payout processed');
-      onDone();
-      onClose();
-    } catch (e) {
-      toast.error(getErrorMessage(e));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-sm p-6 space-y-4 shadow-xl">
-        <h3 className="font-semibold text-slate-900">Process Payout</h3>
-        <p className="text-sm text-slate-500">Mentor: <strong>{mentor.full_name}</strong></p>
-        <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">Amount (XAF)</label>
-          <input type="number" value={form.amount} onChange={(e) => set('amount', Number(e.target.value))}
-            className="w-full h-10 px-3 rounded-lg border border-[#e2e8f0] text-sm focus:outline-none focus:ring-2 focus:ring-purple-500" />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">Phone Number</label>
-          <input value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="6XXXXXXXX"
-            className="w-full h-10 px-3 rounded-lg border border-[#e2e8f0] text-sm focus:outline-none focus:ring-2 focus:ring-purple-500" />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">Service</label>
-          <div className="flex gap-2">
-            {['MTN', 'Orange'].map((s) => (
-              <button key={s} onClick={() => set('service', s)}
-                className={`px-4 h-9 rounded-lg text-sm font-medium border transition-colors ${form.service === s ? 'bg-purple-600 text-white border-purple-600' : 'border-[#e2e8f0] text-slate-600 hover:bg-gray-50'}`}>
-                {s}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="flex gap-3">
-          <button onClick={onClose} className="flex-1 h-10 rounded-lg border border-slate-300 text-sm text-gray-700 hover:bg-slate-50">Cancel</button>
-          <button onClick={submit} disabled={loading}
-            className="flex-1 h-10 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium disabled:opacity-60">
-            {loading ? 'Processing…' : 'Pay Out'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 type TabKey = 'pending' | 'needs_review' | 'changes_requested' | 'approved' | 'rejected' | 'suspended';
 
 const TABS: { key: TabKey; label: string }[] = [
@@ -128,7 +66,6 @@ export default function MentorsPage() {
   const [tab, setTab] = useState<TabKey>('pending');
   const [search, setSearch] = useState('');
   const [suspendTarget, setSuspendTarget] = useState<MentorProfile | null>(null);
-  const [payoutTarget, setPayoutTarget] = useState<MentorProfile | null>(null);
 
   const { data: raw, isLoading } = useQuery({
     queryKey: ['admin', 'mentors', tab, search],
@@ -264,10 +201,6 @@ export default function MentorsPage() {
                             className="flex items-center gap-1 h-7 px-2.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-medium">
                             <Ban size={12} /> Suspend
                           </button>
-                          <button onClick={() => setPayoutTarget(m)}
-                            className="flex items-center gap-1 h-7 px-2.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-medium">
-                            <DollarSign size={12} /> Payout
-                          </button>
                         </>
                       )}
                       {m.verification_status === 'suspended' && (
@@ -290,9 +223,6 @@ export default function MentorsPage() {
           loading={suspendMutation.isPending}
           onClose={() => setSuspendTarget(null)}
           onConfirm={(reason) => suspendMutation.mutate({ id: suspendTarget.id, reason })} />
-      )}
-      {payoutTarget && (
-        <PayoutModal mentor={payoutTarget} onClose={() => setPayoutTarget(null)} onDone={refresh} />
       )}
     </div>
   );
