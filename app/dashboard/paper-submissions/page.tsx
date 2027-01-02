@@ -8,6 +8,8 @@ import { formatDate, getErrorMessage } from '@/lib/utils';
 
 interface Submission {
   id: string;
+  kind: 'paper' | 'manual';
+  rewardXaf: number;
   title: string;
   subject: string;
   level: string;
@@ -36,16 +38,16 @@ export default function PaperSubmissionsPage() {
   });
 
   const reject = (id: string) => {
-    const note = window.prompt('Why is this paper not accepted? The student will see this.');
+    const note = window.prompt('Why is this upload not accepted? The student will see this.');
     if (note?.trim()) review.mutate({ id, decision: 'rejected', note });
   };
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Paper Uploads</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Student Uploads</h1>
         <p className="text-sm text-slate-500 mt-0.5">
-          Past papers sent by students. Accepting one gives the student free days; publish it under Past Papers afterwards.
+          Past papers and manuals sent by students. Accepting one adds cash to their balance, so check they may share it. Publish it under Past Papers or Manuals afterwards.
         </p>
       </div>
 
@@ -60,7 +62,7 @@ export default function PaperSubmissionsPage() {
 
       {isLoading && <p className="text-sm text-slate-500">Loading…</p>}
       {isError && <p className="text-sm text-red-600">Could not load uploads.</p>}
-      {!isLoading && !isError && items.length === 0 && <p className="text-sm text-slate-500">No {status} papers.</p>}
+      {!isLoading && !isError && items.length === 0 && <p className="text-sm text-slate-500">No {status} uploads.</p>}
 
       <div className="space-y-2">
         {items.map((p) => (
@@ -68,7 +70,7 @@ export default function PaperSubmissionsPage() {
             <div className="flex-1 min-w-0">
               <p className="font-semibold text-sm text-slate-900">{p.title}</p>
               <p className="text-xs text-slate-500">
-                {[p.subject, p.level, p.examYear, p.studentName, formatDate(p.createdAt)].filter(Boolean).join(' · ')}
+                {[p.kind === 'manual' ? 'Manual' : 'Past paper', p.rewardXaf ? `${p.rewardXaf} XAF` : null, p.subject, p.level, p.examYear, p.studentName, formatDate(p.createdAt)].filter(Boolean).join(' · ')}
               </p>
               {p.reviewNote && <p className="text-xs text-slate-500">Note: {p.reviewNote}</p>}
             </div>
