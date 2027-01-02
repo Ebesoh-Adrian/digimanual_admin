@@ -1,5 +1,6 @@
 'use client';
 
+import { ChaptersPanel } from '@/components/manuals/ChaptersPanel';
 import { useState, useRef, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
@@ -748,7 +749,8 @@ export default function ManualDetailPage() {
         </div>
 
         {/* RIGHT — Settings (35%) */}
-        <div className="w-[320px] shrink-0 sticky top-4">
+        <div className="w-[320px] shrink-0 sticky top-4 space-y-4">
+          <ChaptersPanel manualId={manualId} />
           <SettingsPanel
             manual={manual}
             manualId={manualId}

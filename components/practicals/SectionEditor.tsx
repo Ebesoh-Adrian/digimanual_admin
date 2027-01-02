@@ -553,9 +553,23 @@ export function QuestionsPanel({ section }: { section: PracticalSection }) {
     }
   };
 
+  const editQuestion = async (q: Question) => {
+    const text = window.prompt('Question text', q.question_text);
+    if (text === null || !text.trim()) return;
+    const answer = window.prompt(q.question_type === 'mcq' ? 'Correct option (exactly as written)' : 'Model answer', q.correct_answer ?? '');
+    if (answer === null) return;
+    try {
+      await api.patch(`/admin/practical-questions/${q.id}`, { questionText: text.trim(), correctAnswer: answer.trim() });
+      setQuestions(questions.map((x) => (x.id === q.id ? { ...x, question_text: text.trim(), correct_answer: answer.trim() } : x)));
+      toast.success('Question saved');
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+
   const deleteQuestion = async (id: string) => {
     try {
-      await api.delete(`/admin/questions/${id}`);
+      await api.delete(`/admin/practical-questions/${id}`);
       setQuestions(questions.filter((q) => q.id !== id));
       toast.success('Question deleted');
     } catch (err) {
@@ -578,6 +592,7 @@ export function QuestionsPanel({ section }: { section: PracticalSection }) {
             <p className="text-sm text-slate-800 font-medium">{i + 1}. {q.question_text}</p>
             <div className="flex items-center gap-1 shrink-0">
               <span className="text-xs text-slate-500">{q.marks}m</span>
+              <button onClick={() => editQuestion(q)} className="text-xs text-purple-600 hover:underline">Edit</button>
               <button onClick={() => deleteQuestion(q.id)} className="p-0.5 text-gray-400 hover:text-red-600"><Trash2 size={12} /></button>
             </div>
           </div>

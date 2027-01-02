@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { CreditCard, TrendingUp, Calendar, DollarSign, AlertTriangle } from 'lucide-react';
 import api from '@/lib/api/client';
 import { formatDate, formatXAF, getErrorMessage } from '@/lib/utils';
@@ -26,14 +27,25 @@ const STATUS_COLOR: Record<string, string> = {
   pending: 'bg-yellow-100 text-yellow-700',
   failed: 'bg-red-100 text-red-700',
   cancelled: 'bg-gray-100 text-gray-600',
+  refunded: 'bg-blue-100 text-blue-700',
 };
 
 const PURPOSE_LABEL: Record<string, string> = {
   subscription: 'Subscription',
-  topic: 'Topic',
+  'topic-purchase': 'Topic',
   past_question: 'Past Paper',
-  mentor_session: 'Mentor Session',
+  'mentor-session': 'Mentor Session',
 };
+
+interface RefundDue {
+  sessionId: string;
+  subject: string;
+  student: string | null;
+  reason: string | null;
+  transactionId: string | null;
+  amount: number | null;
+  phone: string | null;
+}
 
 export default function PaymentsPage() {
   const [status, setStatus] = useState('');
@@ -60,6 +72,27 @@ export default function PaymentsPage() {
       return res.data.data;
     },
   });
+
+  const qc = useQueryClient();
+  const { data: refunds = [] } = useQuery({
+    queryKey: ['admin', 'payments', 'refunds-due'],
+    queryFn: async () => (await api.get('/payments/admin/refunds-due')).data.data.refunds as RefundDue[],
+  });
+  const markRefunded = useMutation({
+    mutationFn: (transactionId: string) => api.post(`/payments/${transactionId}/refund`),
+    onSuccess: () => {
+      toast.success('Marked as refunded');
+      qc.invalidateQueries({ queryKey: ['admin', 'payments'] });
+      qc.invalidateQueries({ queryKey: ['admin', 'payment-stats'] });
+    },
+    onError: (e) => toast.error(getErrorMessage(e)),
+  });
+  // Recording only: the admin sends the money first.
+  const confirmRefund = (transactionId: string, amount: number | null, phone: string | null) => {
+    if (window.confirm(`Have you already sent ${amount ?? ''} XAF back to ${phone ?? 'the payer'}? This only records the refund.`)) {
+      markRefunded.mutate(transactionId);
+    }
+  };
 
   const payments = extractPayments(raw);
   const pagination = extractPag(raw);
@@ -101,9 +134,28 @@ export default function PaymentsPage() {
         ))}
       </div>
 
+      {refunds.length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-2">
+          <p className="font-semibold text-sm text-amber-900">Refunds to send ({refunds.length})</p>
+          <p className="text-xs text-amber-800">Paid mentor sessions that were cancelled. Send the money by mobile money, then mark it refunded.</p>
+          {refunds.map((r) => (
+            <div key={r.sessionId} className="bg-white rounded-lg px-3 py-2 flex items-center gap-3 flex-wrap text-sm">
+              <div className="flex-1 min-w-0">
+                <p className="font-medium text-slate-900">{[r.amount ? formatXAF(r.amount) : 'Amount unknown', r.phone].filter(Boolean).join(' · ')}</p>
+                <p className="text-xs text-slate-500">{[r.student, r.subject, r.reason].filter(Boolean).join(' · ')}</p>
+              </div>
+              {r.transactionId && (
+                <button disabled={markRefunded.isPending} onClick={() => confirmRefund(r.transactionId!, r.amount, r.phone)}
+                  className="h-8 px-3 rounded-lg bg-purple-600 text-white text-xs font-medium disabled:opacity-60">Mark refunded</button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
         <div className="flex gap-2 flex-wrap">
-          {[{ v: '', l: 'All' }, { v: 'completed', l: 'Completed' }, { v: 'pending', l: 'Pending' }, { v: 'failed', l: 'Failed' }].map(({ v, l }) => (
+          {[{ v: '', l: 'All' }, { v: 'completed', l: 'Completed' }, { v: 'pending', l: 'Pending' }, { v: 'failed', l: 'Failed' }, { v: 'refunded', l: 'Refunded' }].map(({ v, l }) => (
             <button key={v} onClick={() => { setStatus(v); setPage(1); }}
               className={`h-9 px-3 rounded-lg text-sm font-medium border transition-colors ${status === v ? 'bg-purple-600 text-white border-purple-600' : 'border-[#e2e8f0] text-slate-600 hover:bg-gray-50'}`}>
               {l}
@@ -159,6 +211,10 @@ export default function PaymentsPage() {
                     <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium capitalize ${STATUS_COLOR[p.status] ?? 'bg-gray-100 text-gray-600'}`}>
                       {p.status}
                     </span>
+                    {p.status === 'completed' && (
+                      <button disabled={markRefunded.isPending} onClick={() => confirmRefund(p.transaction_id, p.amount, p.phone_number ?? null)}
+                        className="ml-2 text-xs text-purple-600 hover:underline">Mark refunded</button>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-slate-400 text-xs whitespace-nowrap">{formatDate(p.created_at)}</td>
                 </tr>

@@ -45,6 +45,7 @@ const buildNavItems = (pendingMentors: number, openTickets: number): NavItem[] =
   { label: 'Student Uploads', icon: <FileText size={18} />, path: '/dashboard/paper-submissions', section: 'Content' },
   { label: 'Withdrawals', icon: <FileText size={18} />, path: '/dashboard/withdrawals', section: 'Content' },
   { label: 'Jobs & Resources', icon: <ListOrdered size={18} />, path: '/dashboard/resources', section: 'Content' },
+  { label: 'Blog', icon: <FileText size={18} />, path: '/dashboard/blog', section: 'Content' },
   { label: 'Levels', icon: <ListOrdered size={18} />, path: '/dashboard/levels', section: 'Content' },
   { label: 'Users', icon: <Users size={18} />, path: '/dashboard/students', section: 'People' },
   { label: 'Mentors', icon: <UserCheck size={18} />, path: '/dashboard/mentors', section: 'People', badge: pendingMentors },
